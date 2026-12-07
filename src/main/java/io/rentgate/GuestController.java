@@ -44,6 +44,6 @@ public class GuestController {
     private String link(String id) {
         String token=devices.device(id).publicToken();
         String base=publicBase.isBlank()?ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString():publicBase;
-        return base+"/r/"+token;
+        return base+PageController.RENTAL_PAGE_PREFIX+token;
     }
 }

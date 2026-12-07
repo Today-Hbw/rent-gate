@@ -39,6 +39,7 @@ public class DeviceProvisioningService {
     private void idle(DeviceService.Device device) {
         if (!device.enabled()) throw Db.conflict("设备已停用");
         if (device.status().equals("on")) throw Db.conflict("请先停止设备，再进入配网或配对");
+        devices.requireUnreserved(device.deviceId());
     }
     @Transactional public Setup requestSetup(String id) {
         var device=lockAuthorized(id); idle(device);

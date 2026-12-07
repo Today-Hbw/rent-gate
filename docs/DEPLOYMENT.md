@@ -79,3 +79,23 @@ docker compose -p rent-gate --env-file .env -f compose.yml logs --tail 100
 `deploy/nginx.conf.example` 提供浏览器 HTTPS 模板。准备自己的域名和证书，将示例域名/证书路径替换后，按服务器既有 Nginx 管理方式载入，并先执行 `nginx -t`。证书与私钥不进仓库。本次功能开发不购买域名、不修改现有服务器。
 
 后台被代理到同机 127.0.0.1:8080。二维码源设为 HTTPS 域名。当前 ESP 配网仍填写可达 HTTP 地址；若还需要直接访问 8080，按实际网络控制入口。模板只向后端转发请求，不信任外部自带的转发头，也不改变应用 Session 行为。
+
+## 微信 JSAPI 直连收款
+
+在微信商户平台开通该收款商户号的自有 JSAPI 支付并绑定已认证服务号。授权目录填实际扫码页面的 HTTPS 目录，例如 `https://xianyoumj.asia/r/`。在服务号后台单独配置网页授权域名 `xianyoumj.asia`。域名验证文件按微信给出的原名发布到站点根路径。下单时应用使用 `${RENT_GATE_PUBLIC_BASE_URL}/api/public/wechat/notify` 接收回调。
+
+在 Rent Gate「商户资料」里给负责这些设备的服务商保存同一个微信商户号。设备需归属该服务商名下已启用的门店，且配置了金额大于 0 的套餐。所有启用设备共用该收款商户号。付款确认后，设备下次通过认证轮询时开始计时。
+
+将 `deploy/compose.wechat.yml` 上传为 `config/compose.wechat.yml`。在私有 `.env` 补充 `RENT_GATE_WECHAT_MCH_ID`、`RENT_GATE_WECHAT_APP_ID`、`RENT_GATE_WECHAT_MERCHANT_SERIAL` 和 `RENT_GATE_WECHAT_PUBLIC_KEY_ID`。在 `config/wechat-pay/` 放置原始 PEM 私钥 `apiclient_key.pem`、微信支付公钥 `wechatpay_pubkey.pem` 以及以下 `credentials.properties`。用安全渠道传输私钥及密钥。
+
+```properties
+rent-gate.wechat.app-secret=<服务号的 AppSecret>
+rent-gate.wechat.api-v3-key=<商户 APIv3 密钥>
+```
+
+生产镜像默认以 `rentgate` 用户运行。先检查实际容器 UID/GID，将目录和文件设为仅部署用户和该容器用户可访问，再只读挂载。继续使用原有数据卷和数据库密码。在 `config/` 执行以下命令启用并检查。
+
+```bash
+docker compose -p rent-gate --env-file .env -f compose.yml -f compose.wechat.yml config --quiet
+docker compose -p rent-gate --env-file .env -f compose.yml -f compose.wechat.yml up -d --wait
+```

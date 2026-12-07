@@ -25,9 +25,10 @@ public class DeviceService {
     private final AccountService accounts;
     private final ManagementService management;
     private final DeviceKeyVault vault;
+    private final WechatOrders wechat;
     private final SecureRandom random=new SecureRandom();
-    public DeviceService(JdbcTemplate jdbc,Clock clock,AccountService accounts,ManagementService management,DeviceKeyVault vault) {
-        this.jdbc=jdbc; this.clock=clock; this.accounts=accounts; this.management=management; this.vault=vault;
+    public DeviceService(JdbcTemplate jdbc,Clock clock,AccountService accounts,ManagementService management,DeviceKeyVault vault,WechatOrders wechat) {
+        this.jdbc=jdbc; this.clock=clock; this.accounts=accounts; this.management=management; this.vault=vault; this.wechat=wechat;
     }
     public record Device(String deviceId,String name,String status,long expireTs,Long lastSeenTs,Boolean relayOn,boolean online,long remainingSeconds,
                          Long userId,String ownerName,Long providerId,String providerName,Long merchantId,long deviceTypeId,String typeName,boolean enabled,
@@ -36,7 +37,7 @@ public class DeviceService {
     public record Poll(String action,long expireTs,long serverTs,long remainingSeconds,String configRequestId,String configCloseId,String deviceName) {}
     public record GuestDevice(String name,String merchantName,String ownerName,String typeName,String status,boolean online,long serverTs,long expireTs,long remainingSeconds,
                               int trialMinutes,int cooldownMinutes,long cooldownUntil,long cooldownRemainingSeconds,boolean trialAvailable,String trialUnavailableReason,
-                              boolean paymentEnabled,List<ManagementService.PublicPlan> plans,String siteName,String guestNotice) {}
+                              boolean paymentEnabled,boolean paymentAvailable,String paymentUnavailableReason,List<ManagementService.PublicPlan> plans,String siteName,String guestNotice) {}
     private record Stored(String id,String name,String hash,long expiry,Long seen,Boolean relay,Long ownerId,Long merchantId,long typeId,String token,
                           boolean enabled,String source,Long trialAt,long cooldown) {}
 
@@ -95,6 +96,7 @@ public class DeviceService {
 
     @Transactional public Device update(String id,String name,Long ownerId,long typeId,boolean enabled) {
         Stored stored=read(id,false,true); authorize(stored); var actor=accounts.actor(); ownerId=resolveOwner(actor,ownerId);
+        if (!enabled || !Objects.equals(stored.ownerId,ownerId) || stored.typeId!=typeId) wechat.requireUnreserved(id);
         var owner=ownerId==null?null:accounts.requireOwner(actor,ownerId,enabled); management.requireTypeForOwner(typeId,owner,enabled);
         if (stored.expiry>now() && (!Objects.equals(stored.ownerId,ownerId) || stored.typeId!=typeId)) throw Db.conflict("运行中的设备不能变更归属或类型，请先停止");
         Long merchant=ownerId==null?null:jdbc.queryForObject("SELECT id FROM merchant WHERE user_id=?",Long.class,ownerId);
@@ -105,15 +107,17 @@ public class DeviceService {
 
     @Transactional public Device release(String id,int minutes) {
         Stored stored=read(id,false,true); authorize(stored); if (!stored.enabled) throw Db.conflict("设备已停用");
+        wechat.requireUnreserved(id);
         ensureNotProvisioning(id);
         jdbc.update("UPDATE device SET status='on',expire_ts=?,run_source='manual' WHERE device_id=?",now()+minutes*60L,id); return device(id);
     }
     @Transactional public Device stop(String id) {
         Stored stored=read(id,false,true); authorize(stored);
+        wechat.requireUnreserved(id);
         jdbc.update("UPDATE device SET status='off',expire_ts=0 WHERE device_id=?",id); return device(id);
     }
     @Transactional public Credentials rotateKey(String id) {
-        Stored stored=read(id,false,true); authorize(stored); String key=newKey(); replaceKey(id,key);
+        Stored stored=read(id,false,true); authorize(stored); wechat.requireUnreserved(id); String key=newKey(); replaceKey(id,key);
         jdbc.update("DELETE FROM device_pairing WHERE device_id=?",id);
         return new Credentials(id,key,stored.token);
     }
@@ -143,7 +147,7 @@ public class DeviceService {
         if (key==null || key.length()>128 || !MessageDigest.isEqual(stored.hash.getBytes(StandardCharsets.UTF_8),hash(key).getBytes(StandardCharsets.UTF_8))) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"设备认证失败");
         }
-        long now=now(); boolean on=stored.enabled && stored.expiry>now;
+        long now=now();
         // Recover viewable legacy keys only after successful authentication.
         jdbc.update("UPDATE device SET key_cipher=? WHERE device_id=? AND key_cipher IS NULL",vault.encrypt(id,key),id);
         if (firmwareVersion!=null) jdbc.update("UPDATE device SET firmware_version=? WHERE device_id=?",firmwareVersion,id);
@@ -151,12 +155,17 @@ public class DeviceService {
         if (configAck!=null) jdbc.update("UPDATE device SET setup_request_id=NULL,setup_requested_ts=NULL WHERE device_id=? AND setup_request_id=?",id,configAck);
         if (configActive!=null) jdbc.update("UPDATE device SET setup_active=? WHERE device_id=?",configActive,id);
         if (configCloseAck!=null) jdbc.update("UPDATE device SET setup_close_id=NULL,setup_close_ts=NULL WHERE device_id=? AND setup_close_id=?",id,configCloseAck);
+        long expiry=stored.expiry;
+        if (stored.enabled && !Boolean.TRUE.equals(configActive) && wechat.reservation(id)!=null && !provisioningActive(id)) {
+            expiry=wechat.activateOnPoll(id,now,expiry);
+        }
+        boolean on=stored.enabled && expiry>now;
         jdbc.update("UPDATE device SET status=?,last_seen_ts=?,relay_on=? WHERE device_id=?",on?"on":"off",now,relayOn,id);
         String command=jdbc.queryForObject("SELECT CASE WHEN setup_requested_ts>? THEN setup_request_id ELSE NULL END FROM device WHERE device_id=?",String.class,now-300,id);
         String close=jdbc.queryForObject("SELECT CASE WHEN setup_close_ts>? THEN setup_close_id ELSE NULL END FROM device WHERE device_id=?",String.class,now-300,id);
         // Legacy firmware has a smaller JSON buffer; metadata is for the new firmware.
         String metadataName=firmwareVersion==null || firmwareVersion.isBlank() || firmwareVersion.equals("0.2.0") || firmwareVersion.equals("0.3.0")?null:stored.name;
-        return new Poll(on?"on":"off",stored.expiry,now,on?stored.expiry-now:0,command,close,metadataName);
+        return new Poll(on?"on":"off",expiry,now,on?expiry-now:0,command,close,metadataName);
     }
 
     public GuestDevice guest(String token) { return guestView(read(token,true,false)); }
@@ -165,21 +174,58 @@ public class DeviceService {
         long now=now(); var type=management.type(stored.typeId); var settings=management.settings();
         boolean online=stored.seen!=null && now-stored.seen<=settings.onlineTimeoutSeconds();
         String unavailable="",merchantName="设备待分配",ownerName=""; boolean ownerEnabled=false;
+        Long providerId=null;
         if (stored.ownerId!=null) {
             var owner=accounts.account(stored.ownerId); ownerEnabled=accounts.principal(owner.username()).enabled();
+            providerId=owner.providerId();
             ownerName=owner.displayName();
             merchantName=jdbc.queryForObject("SELECT CASE WHEN name_explicit THEN name ELSE ? END FROM merchant WHERE user_id=?",String.class,ownerName,stored.ownerId);
         }
+        boolean reserved=wechat.reservation(stored.id)!=null;
+        boolean provisioning=provisioningActive(stored.id);
+        List<ManagementService.PublicPlan> plans=stored.ownerId==null?List.of():management.publicPlans(stored.ownerId,stored.typeId);
         if (!ownerEnabled) unavailable="设备尚未分配或所属商户已停用";
         else if (!type.enabled() || type.trialMinutes()==0) unavailable="该类型设备暂未开放试用";
-        else if (provisioningActive(stored.id)) unavailable="设备正在配网或配对，请稍后重试";
+        else if (provisioning) unavailable="设备正在配网或配对，请稍后重试";
         else if (!online) unavailable="设备离线，请稍后重试或联系老板";
         else if (stored.expiry>now) unavailable="设备正在使用中";
+        else if (reserved) unavailable="设备有待确认或待启用的微信订单";
         else if (stored.cooldown>now) unavailable="设备正在试用冷却期内";
         String status=stored.expiry>now?(stored.source.equals("trial")?"trial":"running"):stored.cooldown>now?"cooldown":"standby";
+        boolean paymentEnabled=wechat.accepts(providerId);
+        String paymentReason=paymentUnavailable(stored,now,ownerEnabled,type.enabled(),online,provisioning);
+        if (paymentReason.isEmpty() && plans.stream().noneMatch(plan->plan.price().signum()>0)) paymentReason="暂无可购买套餐";
         return new GuestDevice(stored.name,merchantName,ownerName,type.name(),status,online,now,stored.expiry,Math.max(0,stored.expiry-now),type.trialMinutes(),type.cooldownMinutes(),
-                stored.cooldown,Math.max(0,stored.cooldown-now),unavailable.isEmpty(),unavailable,false,stored.ownerId==null?List.of():management.publicPlans(stored.ownerId,stored.typeId),settings.siteName(),settings.guestNotice());
+                stored.cooldown,Math.max(0,stored.cooldown-now),unavailable.isEmpty(),unavailable,paymentEnabled,
+                paymentEnabled && paymentReason.isEmpty() && !reserved,reserved?"设备有待确认或待启用的微信订单":paymentReason,plans,settings.siteName(),settings.guestNotice());
     }
+
+    private String paymentUnavailable(Stored stored,long now,boolean ownerEnabled,boolean typeEnabled,boolean online,boolean provisioning) {
+        if (!ownerEnabled || !typeEnabled) return "设备暂未开放付费使用";
+        if (provisioning) return "设备正在配网或配对，请稍后重试";
+        if (!online) return "设备离线，请稍后重试或联系老板";
+        if (stored.expiry>now) return "设备正在使用中";
+        return "";
+    }
+
+    @Transactional
+    public WechatOrders.Order reserveWechat(String token,long planId,String openid,String mchId,String appId) {
+        Stored stored=read(token,true,true);
+        if (!stored.enabled || stored.ownerId==null) throw Db.missing();
+        var owner=accounts.account(stored.ownerId);
+        if (!wechat.accepts(owner.providerId())) throw Db.missing();
+        var existing=wechat.reservation(stored.id);
+        String payerHash=hash(openid);
+        if (existing!=null && existing.planId()==planId && existing.payerHash().equals(payerHash)) return existing;
+        wechat.requireUnreserved(stored.id);
+        GuestDevice view=guestView(stored);
+        if (!view.paymentAvailable) throw Db.conflict(view.paymentUnavailableReason);
+        var plan=view.plans.stream().filter(item->item.id()==planId && item.price().signum()>0)
+                .findFirst().orElseThrow(()->Db.bad("请选择有效的付费套餐"));
+        return wechat.create(stored.id,stored.name,stored.ownerId,stored.merchantId,plan,mchId,appId,payerHash);
+    }
+
+    void requireUnreserved(String deviceId) { wechat.requireUnreserved(deviceId); }
 
     @Transactional public GuestDevice trial(String token) {
         Stored stored=read(token,true,true); GuestDevice before=guestView(stored);

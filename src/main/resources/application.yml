@@ -10,6 +10,10 @@ server:
     include-message: never
     include-stacktrace: never
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 2
   application:
     name: rent-gate
   datasource:
@@ -31,3 +35,11 @@ spring:
 rent-gate:
   key-encryption-key: ${RENT_GATE_KEY_ENCRYPTION_KEY:}
   key-file: ${RENT_GATE_KEY_FILE:./data/device-key-encryption.key}
+  wechat:
+    enabled: ${RENT_GATE_WECHAT_ENABLED:false}
+    mch-id: ${RENT_GATE_WECHAT_MCH_ID:}
+    app-id: ${RENT_GATE_WECHAT_APP_ID:}
+    merchant-serial: ${RENT_GATE_WECHAT_MERCHANT_SERIAL:}
+    public-key-id: ${RENT_GATE_WECHAT_PUBLIC_KEY_ID:}
+    private-key-file: ${RENT_GATE_WECHAT_PRIVATE_KEY_FILE:/run/rent-gate-wechat/apiclient_key.pem}
+    public-key-file: ${RENT_GATE_WECHAT_PUBLIC_KEY_FILE:/run/rent-gate-wechat/wechatpay_pubkey.pem}

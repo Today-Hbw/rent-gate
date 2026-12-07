@@ -1,0 +1,16 @@
+services:
+  rent-gate:
+    environment:
+      SPRING_CONFIG_IMPORT: file:/run/rent-gate-wechat/credentials.properties
+      RENT_GATE_WECHAT_ENABLED: "true"
+      RENT_GATE_WECHAT_MCH_ID: ${RENT_GATE_WECHAT_MCH_ID:?Set the direct payment merchant ID}
+      RENT_GATE_WECHAT_APP_ID: ${RENT_GATE_WECHAT_APP_ID:?Set the bound WeChat service account AppID}
+      RENT_GATE_WECHAT_MERCHANT_SERIAL: ${RENT_GATE_WECHAT_MERCHANT_SERIAL:?Set the merchant API certificate serial}
+      RENT_GATE_WECHAT_PUBLIC_KEY_ID: ${RENT_GATE_WECHAT_PUBLIC_KEY_ID:?Set the WeChat Pay public key ID}
+    volumes:
+      - type: bind
+        source: ./wechat-pay
+        target: /run/rent-gate-wechat
+        read_only: true
+        bind:
+          create_host_path: false

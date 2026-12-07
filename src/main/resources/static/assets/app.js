@@ -7,7 +7,7 @@ const pages = {
   devices:['设备控制台','查看在线状态、配置归属，并管理设备运行。','添加设备'],
   accounts:['账号与权限','服务商管理名下老板；平台管理员管理全部账号。','创建账号'],
   types:['设备类型','按设备类型配置试用时长与试用结束后的冷却时间。','添加类型'],
-  merchants:['商户资料','维护商户名称与商户号。支付接入暂未开通。'],
+  merchants:['商户资料','维护商户名称与商户号。'],
   plans:['时长套餐','为老板的不同设备类型设置展示套餐。','添加套餐'],
   orders:['订单查询','只读查询真实订单；试用和手动放行不会产生收费订单。'],
   statistics:['收益统计','仅统计已支付订单金额，时间按北京时间计算。'],
@@ -86,7 +86,7 @@ function deviceRows() {
   $('device-table').innerHTML=table(['设备','归属 / 类型','连接状态','运行 / 剩余','操作'],rows.map(d=>[
     `<strong>${esc(d.name)}</strong><small class="mono">编号：${esc(d.device_id)}</small><small class="mono">硬件：${esc(d.hardware_id?d.hardware_id.match(/.{2}/g).join(':'):'尚未上报')}</small><small>固件：${esc(d.firmware_version||'尚未上报')}</small>`,`${esc(d.owner_name||'未分配')}<small>${esc(d.type_name)} · ${esc(d.provider_name||'平台')}</small>`,
     badge(d.online?'在线':'离线',d.online?'green':'')+(!d.enabled?' '+badge('已停用','orange'):'')+`<small>心跳 ${esc(time(d.last_seen_ts))}</small>`,
-    badge(d.status==='on'?(d.run_source==='trial'?'试用中':'手动运行'):'待机',d.status==='on'?'green':'')+`<small class="mono">${duration(d.remaining_seconds)}</small><small>继电器回报：${d.relay_on===null?'尚无':d.relay_on?'通电':'断电'}</small>`,
+    badge(d.status==='on'?({trial:'试用中',paid:'付费运行',manual:'手动运行'}[d.run_source]||'运行中'):'待机',d.status==='on'?'green':'')+`<small class="mono">${duration(d.remaining_seconds)}</small><small>继电器回报：${d.relay_on===null?'尚无':d.relay_on?'通电':'断电'}</small>`,
     `<div class="row-actions">${d.enabled?action('release',d.device_id,'放行'):''}${action('stop',d.device_id,'停止','danger')}${action('edit',d.device_id,'编辑','subtle')}${action('qr',d.device_id,'二维码','subtle')}${setupAction(d)}${action('pair',d.device_id,'配对','subtle')}${action('view-key',d.device_id,'查看密钥','subtle')}${action('key',d.device_id,'重设密钥','subtle')}</div>`]));
   if(focused) [...$('device-table').querySelectorAll('[data-action]')].find(b=>b.dataset.action===focusAction&&b.dataset.id===focusId)?.focus({preventScroll:true});
 }
@@ -102,13 +102,13 @@ function renderPage(page,rows) {
     a.role!=='admin'&&a.id!==state.me.id?`<div class="row-actions">${action('edit',a.id,'编辑')}${action('password',a.id,'重置密码','subtle')}</div>`:'—'])));
   if(page==='types') html=card('类型与试用规则','试用分钟数设为 0 可关闭该类型试用。冷却从本次试用的计划结束时间开始。',table(['类型','归属','免费试用','冷却','状态','操作'],rows.map(t=>[
     `<strong>${esc(t.name)}</strong>`,esc(t.provider_name||'平台通用'),t.trial_minutes+' 分钟',t.cooldown_minutes+' 分钟',badge(t.enabled?'启用':'停用',t.enabled?'green':'orange'),state.me.role==='admin'||state.me.role==='provider'&&t.provider_id===state.me.id?`<div class="row-actions">${action('edit',t.id,'编辑')}${action('delete-type',t.id,'删除','danger')}</div>`:'只读'])));
-  if(page==='merchants') html=card('商户资料','商户号仅保存业务资料；不保存支付私钥，不会发起支付或进件。',table(['商户','账号 / 类型','微信商户号','支付宝 APP ID','操作'],rows.map(m=>[
+  if(page==='merchants') html=card('商户资料','服务商的微信商户号用于匹配已配置的收款账户。',table(['商户','账号 / 类型','微信商户号','支付宝 APP ID','操作'],rows.map(m=>[
     `<strong>${esc(m.name)}</strong>`,`${esc(m.owner_name)}<small>${m.mch_type==='provider'?'服务商普通商户':'老板小微商户'}</small>`,esc((m.mch_type==='provider'?m.wechat_mch_id:m.wechat_sub_mch_id)||'未填写'),esc(m.alipay_app_id||'未填写'),action('edit',m.id,'编辑')])));
   if(page==='plans') html=card('套餐列表','套餐只对归属老板和对应设备类型生效。停用后客人页面不再展示。',table(['套餐','归属 / 类型','时长','价格','状态','操作'],rows.map(p=>[
     `<strong>${esc(p.name)}</strong>`,`${esc(p.owner_name)}<small>${esc(p.type_name)}</small>`,p.duration_min+' 分钟','¥ '+money(p.price),badge(p.enabled?'启用':'停用',p.enabled?'green':'orange'),action('edit',p.id,'编辑')])));
   if(page==='orders') {
     const filters=`<form id="order-filter" class="toolbar"><input name="device_id" aria-label="设备编号" placeholder="设备编号" value="${esc(state.orderFilters.device_id||'')}"><label>状态<select name="status"><option value="">全部</option>${Object.entries({pending:'待支付',paid:'已支付',closed:'已关闭',refunded:'已退款'}).map(([v,l])=>`<option value="${v}" ${state.orderFilters.status===v?'selected':''}>${l}</option>`).join('')}</select></label><label>开始<input type="date" name="from" value="${esc(state.orderFilters.from||'')}"></label><label>结束<input type="date" name="to" value="${esc(state.orderFilters.to||'')}"></label><button class="button secondary">查询</button></form>`;
-    html=card('订单记录','当前版本不创建支付订单；有历史记录时按当前账号归属展示。',filters+table(['订单号','设备 / 老板','金额 / 时长','状态 / 渠道','创建时间'],rows.items.map(o=>[
+    html=card('订单记录','按账号权限展示订单。',filters+table(['订单号','设备 / 老板','金额 / 时长','状态 / 渠道','创建时间'],rows.items.map(o=>[
       `<strong class="mono">${esc(o.order_no)}</strong>`,`${esc(o.device_name||o.device_id)}<small>${esc(o.owner_name||'未分配')}</small>`,`¥ ${money(o.amount)}<small>${o.duration_min} 分钟</small>`,`${esc(({pending:'待支付',paid:'已支付',closed:'已关闭',refunded:'已退款'})[o.status]||o.status)}<small>${esc(o.pay_channel||'—')}</small>`,esc(time(o.created_ts))]))+`<div class="panel-footer"><span>共 ${rows.total} 条 · 第 ${rows.page} 页</span><div class="pagination"><button class="button secondary" data-action="previous" ${rows.page<=1?'disabled':''}>上一页</button><button class="button secondary" data-action="next" ${rows.page*rows.page_size>=rows.total?'disabled':''}>下一页</button></div></div>`);
   }
   if(page==='statistics') {
