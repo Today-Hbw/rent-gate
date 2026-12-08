@@ -87,6 +87,9 @@ docker compose -p rent-gate --env-file .env -f compose.yml logs --tail 100
 将 `deploy/compose.filing.yml` 上传到 `config/`，部署时增加 `-f compose.filing.yml`。
 未设置的备案项自动隐藏。实际备案号与部署凭据由服务器配置管理。
 
+公安备案编号之前显示官方备案图标，图标随应用本地提供，来源为[公安备案平台](https://www.beian.gov.cn/img/new/gongan.png)。
+备案区在网站页脚居中，ICP备案号链接工信部备案系统，公安备案号和图标共同链接对应备案查询页面。
+
 ## 微信 JSAPI 直连收款
 
 在微信商户平台开通该收款商户号的自有 JSAPI 支付并绑定已认证服务号。授权目录填实际扫码页面的 HTTPS 目录，例如 `https://xianyoumj.asia/r/`。在服务号后台单独配置网页授权域名 `xianyoumj.asia`。域名验证文件按微信给出的原名发布到站点根路径。下单时应用使用 `${RENT_GATE_PUBLIC_BASE_URL}/api/public/wechat/notify` 接收回调。

@@ -2,6 +2,8 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  align-items: center;
+  width: 100%;
   gap: 6px 16px;
   font-size: 12px;
   line-height: 1.8;
@@ -9,8 +11,18 @@
 }
 
 .filing-links a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   color: #597466;
   text-decoration: none;
+}
+
+.filing-links img {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
 }
 
 .filing-links a:hover,
@@ -20,8 +32,21 @@
 }
 
 .page-footer {
+  flex-direction: column;
   flex-wrap: wrap;
   align-items: center;
+  text-align: center;
+}
+
+.site-filing-footer {
+  width: 100%;
+  padding: 16px 0;
+  text-align: center;
+}
+
+.login-page {
+  grid-template-rows: 1fr auto;
+  row-gap: 24px;
 }
 
 @media (max-width: 480px) {

@@ -15,11 +15,19 @@ async function loadSiteFiling() {
       }
       if (typeof filing.public_security === 'string' && filing.public_security.trim()) {
         const code = filing.public_security.replace(/\D/g, '');
-        links.push([filing.public_security, `https://beian.mps.gov.cn/#/query/webSearch?code=${encodeURIComponent(code)}`]);
+        links.push([filing.public_security, `https://beian.mps.gov.cn/#/query/webSearch?code=${encodeURIComponent(code)}`, '/assets/public-security-filing.png']);
       }
-      container.replaceChildren(...links.map(([label, url]) => {
+      container.replaceChildren(...links.map(([label, url, icon]) => {
         const link = document.createElement('a');
-        link.textContent = label;
+        if (icon) {
+          const image = document.createElement('img');
+          image.src = icon;
+          image.alt = '';
+          image.width = 20;
+          image.height = 20;
+          link.append(image);
+        }
+        link.append(document.createTextNode(label));
         link.href = url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
