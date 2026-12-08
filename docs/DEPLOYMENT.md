@@ -80,6 +80,13 @@ docker compose -p rent-gate --env-file .env -f compose.yml logs --tail 100
 
 后台被代理到同机 127.0.0.1:8080。二维码源设为 HTTPS 域名。当前 ESP 配网仍填写可达 HTTP 地址；若还需要直接访问 8080，按实际网络控制入口。模板只向后端转发请求，不信任外部自带的转发头，也不改变应用 Session 行为。
 
+## 网站备案页脚
+
+登录页、管理后台和客人扫码页从 `/api/public/site-filing` 读取备案信息，并链接至官方查询网站。
+在服务器私有 `config/.env` 中设置 `RENT_GATE_ICP_FILING` 和 `RENT_GATE_PUBLIC_SECURITY_FILING` 为完整备案号。
+将 `deploy/compose.filing.yml` 上传到 `config/`，部署时增加 `-f compose.filing.yml`。
+未设置的备案项自动隐藏。实际备案号与部署凭据由服务器配置管理。
+
 ## 微信 JSAPI 直连收款
 
 在微信商户平台开通该收款商户号的自有 JSAPI 支付并绑定已认证服务号。授权目录填实际扫码页面的 HTTPS 目录，例如 `https://xianyoumj.asia/r/`。在服务号后台单独配置网页授权域名 `xianyoumj.asia`。域名验证文件按微信给出的原名发布到站点根路径。下单时应用使用 `${RENT_GATE_PUBLIC_BASE_URL}/api/public/wechat/notify` 接收回调。

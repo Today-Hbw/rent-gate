@@ -4,6 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>管理后台 · Rent Gate</title><link rel="icon" href="/assets/icon.svg">
   <link rel="stylesheet" href="/assets/app.css"><script src="/assets/app.js" defer></script>
+  <link rel="stylesheet" href="/assets/filing.css"><script src="/assets/filing.js" defer></script>
 </head>
 <body>
 <aside class="sidebar">
@@ -32,7 +33,7 @@
     <div id="content" aria-busy="true"><div class="empty-box">正在加载管理数据…</div></div>
     <p id="last-sync" class="sync-note"></p>
   </main>
-  <footer class="page-footer"><span>RENT GATE / 设备租赁控制系统</span><span id="scope-note">数据按账号权限隔离</span></footer>
+  <footer class="page-footer"><span id="scope-note">数据按账号权限隔离</span><div class="filing-links" data-site-filing aria-label="网站备案信息" hidden></div></footer>
 </div>
 
 <dialog id="editor"><form id="editor-form"><div class="dialog-heading"><h2 id="editor-title">编辑</h2><button type="button" class="close" data-close="editor" aria-label="关闭">×</button></div><p id="editor-description" class="muted"></p><div id="editor-fields"></div><p id="editor-error" class="form-error" role="alert"></p><div class="dialog-footer"><button type="button" class="button secondary" data-close="editor">取消</button><button type="submit" class="button primary">保存</button></div></form></dialog>

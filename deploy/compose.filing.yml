@@ -1,0 +1,5 @@
+services:
+  rent-gate:
+    environment:
+      RENT_GATE_ICP_FILING: ${RENT_GATE_ICP_FILING:?Set the website ICP filing number}
+      RENT_GATE_PUBLIC_SECURITY_FILING: ${RENT_GATE_PUBLIC_SECURITY_FILING:?Set the public security filing number}

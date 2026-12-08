@@ -5,6 +5,7 @@
   <meta name="guest-token" th:content="${guestToken}"><meta name="theme-color" content="#147d68">
   <title>扫码使用设备 · Rent Gate</title><link rel="icon" href="/assets/icon.svg">
   <link rel="stylesheet" href="/assets/guest.css"><script src="/assets/guest-clock.js" defer></script><script src="/assets/guest.js" defer></script>
+  <link rel="stylesheet" href="/assets/filing.css"><script src="/assets/filing.js" defer></script>
 </head>
 <body>
 <main class="guest-shell">
@@ -37,6 +38,6 @@
     </div>
   </details>
   <section class="usage-notes"><h2>使用说明</h2><p>设备收到指令后会自动开机，到期后自动断电。</p><p id="guest-notice"></p></section>
-  <footer>Rent Gate · 设备租赁服务</footer>
+  <footer><div class="filing-links" data-site-filing aria-label="网站备案信息" hidden></div></footer>
 </main>
 </body></html>

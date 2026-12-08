@@ -113,7 +113,7 @@ dialog::backdrop { background: #243d2c60; backdrop-filter: blur(2px); }
 .chart-bar { fill: #9bcbb0; }
 .chart-label { fill: #8da594; font-family: inherit; font-size: 11px; }
 .chart-value { fill: #527e60; font-family: inherit; font-size: 11px; }
-.login-page { min-height: 100vh; display: grid; place-items: center; padding: 25px 16px; background: radial-gradient(ellipse at top right,#dfede3,transparent 65%),#f3f7f3; }
+.login-page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 25px 16px; background: radial-gradient(ellipse at top right,#dfede3,transparent 65%),#f3f7f3; }
 .login-card { width: 430px; max-width: 100%; margin: 0; padding: 38px; border: 1px solid var(--border); border-radius: 14px; background: white; box-shadow: 0 20px 70px #2f51330a; }
 .login-card .brand { margin-bottom: 40px; }
 .login-card .brand-icon { display: grid; place-items: center; width: 40px; height: 43px; background: var(--green); color: white; border-radius: 10px; font-family: Georgia,serif; font-size: 27px; }
